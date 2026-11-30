@@ -96,11 +96,12 @@ export default function ResultsPage() {
   const scoreLevel = totalPct >= 80 ? 'Excellent' : totalPct >= 60 ? 'Good' : totalPct >= 40 ? 'Fair' : 'Needs Work'
   const scoreColor = totalPct >= 80 ? 'text-green-600' : totalPct >= 60 ? 'text-blue-600' : totalPct >= 40 ? 'text-yellow-600' : 'text-red-600'
 
-  // Determine if we should show weak/strong topics
+  // Compute these early to avoid any parsing issues
   const hasWeakTopics = attempt.weak_topics && attempt.weak_topics.length > 0
   const hasStrongTopics = attempt.strong_topics && attempt.strong_topics.length > 0
   const showTopicsSection = hasWeakTopics || hasStrongTopics
 
+  
   return (
     <div className="min-h-screen bg-surface-50">
       <header className="bg-white border-b border-surface-200 sticky top-0 z-50">
