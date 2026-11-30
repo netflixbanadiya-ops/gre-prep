@@ -87,21 +87,34 @@ export default function ResultsPage() {
     )
   }
 
+  // All computed values BEFORE return - no nested ternaries in JSX
   const verbalPct = attempt.verbal_total > 0 ? (attempt.verbal_correct / attempt.verbal_total) * 100 : 0
   const quantPct = attempt.quant_total > 0 ? (attempt.quant_correct / attempt.quant_total) * 100 : 0
   const totalPct = attempt.verbal_total + attempt.quant_total > 0
     ? ((attempt.verbal_correct + attempt.quant_correct) / (attempt.verbal_total + attempt.quant_total)) * 100
     : 0
 
-  const scoreLevel = totalPct >= 80 ? 'Excellent' : totalPct >= 60 ? 'Good' : totalPct >= 40 ? 'Fair' : 'Needs Work'
-  const scoreColor = totalPct >= 80 ? 'text-green-600' : totalPct >= 60 ? 'text-blue-600' : totalPct >= 40 ? 'text-yellow-600' : 'text-red-600'
+  let scoreLevel: string
+  if (totalPct >= 80) scoreLevel = 'Excellent'
+  else if (totalPct >= 60) scoreLevel = 'Good'
+  else if (totalPct >= 40) scoreLevel = 'Fair'
+  else scoreLevel = 'Needs Work'
 
-  // Compute these early to avoid any parsing issues
+  let scoreColor: string
+  if (totalPct >= 80) scoreColor = 'text-green-600'
+  else if (totalPct >= 60) scoreColor = 'text-blue-600'
+  else if (totalPct >= 40) scoreColor = 'text-yellow-600'
+  else scoreColor = 'text-red-600'
+
+  const verbalPctVal = attempt.verbal_total > 0 ? (attempt.verbal_correct / attempt.verbal_total) * 100 : 0
+  const quantPctVal = attempt.quant_total > 0 ? (attempt.quant_correct / attempt.quant_total) * 100 : 0
+
   const hasWeakTopics = attempt.weak_topics && attempt.weak_topics.length > 0
   const hasStrongTopics = attempt.strong_topics && attempt.strong_topics.length > 0
   const showTopicsSection = hasWeakTopics || hasStrongTopics
 
-  
+  const scoreColorBg = scoreColor.replace('text-', 'bg-').replace('600', '100').replace('700', '600')
+
   return (
     <div className="min-h-screen bg-surface-50">
       <header className="bg-white border-b border-surface-200 sticky top-0 z-50">
@@ -126,20 +139,20 @@ export default function ResultsPage() {
               value={attempt.total_score || 0}
               max={340}
               icon={<Trophy className="w-6 h-6" />}
-              color={scoreColor.replace('text-', 'bg-').replace('600', '100').replace('700', '600')}
+              color={scoreColorBg}
               trend={scoreLevel}
             />
             <ScoreCard
               label="Verbal"
               value={`${attempt.verbal_correct}/${attempt.verbal_total}`}
-              subLabel={`${Math.round(verbalPct)}%`}
+              subLabel={`${Math.round(verbalPctVal)}%`}
               icon={<Brain className="w-5 h-5" />}
               color="bg-blue-100 text-blue-600"
             />
             <ScoreCard
               label="Quantitative"
               value={`${attempt.quant_correct}/${attempt.quant_total}`}
-              subLabel={`${Math.round(quantPct)}%`}
+              subLabel={`${Math.round(quantPctVal)}%`}
               icon={<TrendingUp className="w-5 h-5" />}
               color="bg-green-100 text-green-600"
             />
