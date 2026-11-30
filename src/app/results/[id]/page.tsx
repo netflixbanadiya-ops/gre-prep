@@ -46,7 +46,6 @@ export default function ResultsPage() {
 
       setAttempt(attemptData)
 
-      // Fetch questions for detailed review
       if (attemptData.answers && attemptData.answers.length > 0) {
         const questionIds = attemptData.answers.map((a: any) => a.question_id)
         const { data: questionsData, error: questionsError } = await supabase
@@ -114,7 +113,6 @@ export default function ResultsPage() {
       </header>
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Score Overview */}
         <section className="mb-8">
           <div className="grid md:grid-cols-4 gap-4 mb-6">
             <ScoreCard
@@ -147,7 +145,6 @@ export default function ResultsPage() {
             />
           </div>
 
-          {/* Score Level Badge */}
           <div className="text-center mb-8">
             <span className={cn(
               'inline-flex items-center gap-2 px-6 py-3 rounded-full text-lg font-semibold',
@@ -159,7 +156,6 @@ export default function ResultsPage() {
           </div>
         </section>
 
-        {/* Action Buttons */}
         <div className="flex flex-wrap gap-4 mb-8">
           <button className="btn-secondary flex items-center gap-2" onClick={() => window.print()}>
             <Download className="w-4 h-4" />
@@ -175,7 +171,6 @@ export default function ResultsPage() {
           </Link>
         </div>
 
-        {/* Detailed Breakdown */}
         <section className="mb-8">
           <h2 className="text-xl font-semibold text-surface-900 mb-4">Question-by-Question Review</h2>
 
@@ -255,9 +250,8 @@ export default function ResultsPage() {
           )}
         </section>
 
-        {/* Weak/Strong Topics */}
-        {(attempt.weak_topics && attempt.weak_topics.length > 0) ||
-        (attempt.strong_topics && attempt.strong_topics.length > 0) && (
+        {((attempt.weak_topics && attempt.weak_topics.length > 0) ||
+          (attempt.strong_topics && attempt.strong_topics.length > 0)) && (
           <section className="mb-8">
             <div className="grid md:grid-cols-2 gap-6">
               {attempt.weak_topics && attempt.weak_topics.length > 0 && (
@@ -290,7 +284,7 @@ export default function ResultsPage() {
           )}
         </section>
       </main>
-    )
+    </div>
   )
 }
 

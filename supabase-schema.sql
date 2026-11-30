@@ -1,5 +1,5 @@
 -- ============================================
--- GRE PREP PLATFORM - SUPABASE SCHEMA
+-- GRE PREP PLATFORM - SUPABASE SCHEMA (FIXED)
 -- Run this in Supabase SQL Editor
 -- ============================================
 
@@ -47,14 +47,14 @@ CREATE TABLE public.questions (
         'issue_essay', 'argument_essay'
     )),
     difficulty TEXT NOT NULL CHECK (difficulty IN ('easy', 'medium', 'hard')),
-    topic TEXT, -- e.g., 'algebra', 'geometry', 'vocab', 'percentages'
-    subtopic TEXT, -- e.g., 'quadratic_equations', 'circle_properties'
-    prompt TEXT NOT NULL, -- question text / passage
-    options JSONB, -- for MCQ: ["A", "B", "C", "D", "E"]
-    correct_answer JSONB NOT NULL, -- single value or array for multi-select
+    topic TEXT,
+    subtopic TEXT,
+    prompt TEXT NOT NULL,
+    options JSONB,
+    correct_answer JSONB NOT NULL,
     explanation TEXT,
-    source TEXT, -- 'ets', 'manhattan', 'magoosh', 'custom'
-    tags TEXT[], -- for filtering
+    source TEXT,
+    tags TEXT[],
     created_by UUID REFERENCES auth.users(id),
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -70,12 +70,8 @@ CREATE INDEX idx_questions_tags ON public.questions USING GIN(tags);
 -- RLS
 ALTER TABLE public.questions ENABLE ROW LEVEL SECURITY;
 
--- Anyone authenticated can view questions
 CREATE POLICY "Authenticated users can view questions" ON public.questions
     FOR SELECT USING (auth.role() = 'authenticated');
-
--- Only admins can insert/update/delete (we'll use service role for admin)
--- For simplicity, we'll manage via service role key
 
 -- ============================================
 -- TEST DEFINITIONS
@@ -86,9 +82,9 @@ CREATE TABLE public.tests (
     description TEXT,
     test_type TEXT NOT NULL CHECK (test_type IN ('diagnostic', 'full_mock', 'section_drill', 'topic_drill', 'vocab_set')),
     section TEXT CHECK (section IN ('verbal', 'quant', 'writing', 'mixed')),
-    time_limit_minutes INT, -- null = untimed
-    question_ids UUID[] NOT NULL, -- ordered array of question IDs
-    passing_score INT, -- optional threshold
+    time_limit_minutes INT,
+    question_ids UUID[] NOT NULL,
+    passing_score INT,
     is_active BOOLEAN DEFAULT TRUE,
     created_by UUID REFERENCES auth.users(id),
     created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -111,16 +107,13 @@ CREATE TABLE public.test_attempts (
     completed_at TIMESTAMPTZ,
     time_spent_seconds INT,
     status TEXT DEFAULT 'in_progress' CHECK (status IN ('in_progress', 'completed', 'abandoned')),
-    -- Scores
     verbal_correct INT DEFAULT 0,
     verbal_total INT DEFAULT 0,
     quant_correct INT DEFAULT 0,
     quant_total INT DEFAULT 0,
-    writing_score NUMERIC(2,1), -- 0.0 to 6.0
-    total_score INT, -- verbal + quant (260-340)
-    -- Per-question results
-    answers JSONB DEFAULT '[]'::jsonb, -- [{"question_id": "...", "user_answer": "...", "correct": true, "time_seconds": 45}, ...]
-    -- Analytics
+    writing_score NUMERIC(2,1),
+    total_score INT,
+    answers JSONB DEFAULT '[]'::jsonb,
     weak_topics TEXT[],
     strong_topics TEXT[],
     created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -143,7 +136,7 @@ CREATE POLICY "Users can update own attempts" ON public.test_attempts
     FOR UPDATE USING (auth.uid() = user_id);
 
 -- ============================================
--- VOCAB PROGRESS (Spaced Repetition)
+-- VOCAB WORDS
 -- ============================================
 CREATE TABLE public.vocab_words (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
@@ -153,7 +146,7 @@ CREATE TABLE public.vocab_words (
     synonyms TEXT[],
     antonyms TEXT[],
     difficulty TEXT CHECK (difficulty IN ('common', 'advanced', 'rare')),
-    frequency_rank INT, -- 1 = most common GRE word
+    frequency_rank INT,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -162,17 +155,18 @@ ALTER TABLE public.vocab_words ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Authenticated users can view vocab" ON public.vocab_words
     FOR SELECT USING (auth.role() = 'authenticated');
 
+-- ============================================
+-- USER VOCAB PROGRESS (Spaced Repetition) - FIXED
+-- ============================================
 CREATE TABLE public.user_vocab_progress (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
     word_id UUID REFERENCES public.vocab_words(id) ON DELETE CASCADE NOT NULL,
-    -- SM-2 Spaced Repetition fields
     easiness_factor NUMERIC(3,2) DEFAULT 2.50,
     interval_days INT DEFAULT 0,
     repetitions INT DEFAULT 0,
     next_review_date DATE DEFAULT CURRENT_DATE,
     last_reviewed_at TIMESTAMPTZ,
-    -- Performance
     correct_streak INT DEFAULT 0,
     total_reviews INT DEFAULT 0,
     correct_reviews INT DEFAULT 0,
@@ -186,21 +180,15 @@ CREATE INDEX idx_user_vocab_next_review ON public.user_vocab_progress(next_revie
 
 ALTER TABLE public.user_vocab_progress ENABLE ROW LEVEL SECURITY;
 
+-- FIXED: Separate policies for INSERT, SELECT, UPDATE (no ON CONFLICT in policies)
 CREATE POLICY "Users can view own vocab progress" ON public.user_vocab_progress
     FOR SELECT USING (auth.uid() = user_id);
 
-CREATE POLICY "Users can upsert own vocab progress" ON public.user_vocab_progress
-    FOR INSERT WITH CHECK (auth.uid() = user_id)
-    ON CONFLICT (user_id, word_id) DO UPDATE SET
-        easiness_factor = EXCLUDED.easiness_factor,
-        interval_days = EXCLUDED.interval_days,
-        repetitions = EXCLUDED.repetitions,
-        next_review_date = EXCLUDED.next_review_date,
-        last_reviewed_at = EXCLUDED.last_reviewed_at,
-        correct_streak = EXCLUDED.correct_streak,
-        total_reviews = EXCLUDED.total_reviews,
-        correct_reviews = EXCLUDED.correct_reviews,
-        updated_at = NOW();
+CREATE POLICY "Users can insert own vocab progress" ON public.user_vocab_progress
+    FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can update own vocab progress" ON public.user_vocab_progress
+    FOR UPDATE USING (auth.uid() = user_id);
 
 -- ============================================
 -- STUDY PLAN / ASSIGNED DRILLS
@@ -208,13 +196,13 @@ CREATE POLICY "Users can upsert own vocab progress" ON public.user_vocab_progres
 CREATE TABLE public.study_assignments (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
-    assigned_by UUID REFERENCES auth.users(id), -- coach/admin
+    assigned_by UUID REFERENCES auth.users(id),
     test_id UUID REFERENCES public.tests(id) ON DELETE SET NULL,
     title TEXT NOT NULL,
     description TEXT,
     due_date DATE,
     status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'completed', 'skipped')),
-    priority INT DEFAULT 1, -- 1=high, 2=medium, 3=low
+    priority INT DEFAULT 1,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     completed_at TIMESTAMPTZ
 );
@@ -279,18 +267,15 @@ CREATE TRIGGER update_user_vocab_progress_updated_at
     FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 -- ============================================
--- SEED DATA: Diagnostic Test
+-- SEED DATA: Diagnostic Test Questions
 -- ============================================
 
--- Insert diagnostic test questions (the 20 from our diagnostic)
--- We'll insert questions first, then create the test
-
--- Verbal Questions (1-10)
+-- Insert diagnostic test questions
 INSERT INTO public.questions (section, type, difficulty, topic, subtopic, prompt, options, correct_answer, explanation, source, tags) VALUES
 ('verbal', 'text_completion', 'medium', 'vocabulary', 'word_meaning',
  'The manager''s decision was so _____ that even his supporters were taken aback.',
  '["banal", "precipitate", "judicious", "languid", "orthodox"]',
- '1', -- precipitate (0-indexed)
+ '1',
  '''Precipitate'' means rash or hasty — a decision so hasty it surprises even supporters. ''Judicious'' means wise, opposite of the context.',
  'custom', ARRAY['diagnostic', 'text_completion']),
 
@@ -368,7 +353,7 @@ Question: The passage suggests that the debate about creative destruction center
  'The passage contrasts proponents (long-term growth) vs critics (uneven distribution, capital owners vs workers) — the core debate is about distribution of benefits.',
  'custom', ARRAY['diagnostic', 'reading_comprehension']),
 
--- Quant Questions (11-20)
+-- Quant Questions
 ('quant', 'multiple_choice', 'easy', 'algebra', 'linear_equations',
  'If 3x + 7 = 22, what is the value of x?',
  '["3", "5", "7", "9", "11"]',
