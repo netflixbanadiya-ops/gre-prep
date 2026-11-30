@@ -96,6 +96,11 @@ export default function ResultsPage() {
   const scoreLevel = totalPct >= 80 ? 'Excellent' : totalPct >= 60 ? 'Good' : totalPct >= 40 ? 'Fair' : 'Needs Work'
   const scoreColor = totalPct >= 80 ? 'text-green-600' : totalPct >= 60 ? 'text-blue-600' : totalPct >= 40 ? 'text-yellow-600' : 'text-red-600'
 
+  // Determine if we should show weak/strong topics
+  const hasWeakTopics = attempt.weak_topics && attempt.weak_topics.length > 0
+  const hasStrongTopics = attempt.strong_topics && attempt.strong_topics.length > 0
+  const showTopicsSection = hasWeakTopics || hasStrongTopics
+
   return (
     <div className="min-h-screen bg-surface-50">
       <header className="bg-white border-b border-surface-200 sticky top-0 z-50">
@@ -250,31 +255,30 @@ export default function ResultsPage() {
           )}
         </section>
 
-        {((attempt.weak_topics && attempt.weak_topics.length > 0) ||
-          (attempt.strong_topics && attempt.strong_topics.length > 0)) && (
+        {showTopicsSection && (
           <section className="mb-8">
             <div className="grid md:grid-cols-2 gap-6">
-              {attempt.weak_topics && attempt.weak_topics.length > 0 && (
+              {hasWeakTopics && (
                 <div className="card p-6 border-l-4 border-red-500">
                   <h3 className="flex items-center gap-2 text-red-700 font-semibold mb-4">
                     <Target className="w-5 h-5" />
                     Focus Areas
                   </h3>
                   <div className="flex flex-wrap gap-2">
-                    {attempt.weak_topics.map((topic, i) => (
+                    {attempt.weak_topics!.map((topic, i) => (
                       <span key={i} className="badge-danger">{topic}</span>
                     ))}
                   </div>
                 </div>
               )}
-              {attempt.strong_topics && attempt.strong_topics.length > 0 && (
+              {hasStrongTopics && (
                 <div className="card p-6 border-l-4 border-green-500">
                   <h3 className="flex items-center gap-2 text-green-700 font-semibold mb-4">
                     <CheckCircle className="w-5 h-5" />
                     Strong Areas
                   </h3>
                   <div className="flex flex-wrap gap-2">
-                    {attempt.strong_topics.map((topic, i) => (
+                    {attempt.strong_topics!.map((topic, i) => (
                       <span key={i} className="badge-success">{topic}</span>
                     ))}
                   </div>
